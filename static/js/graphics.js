@@ -2,6 +2,9 @@
 //   1. next GW's projected points if they play (ConPts), players with P(app) > 10%
 //   2. planning points over the horizon (decayed xPts, +2 per no-show)
 //   3. top projected points if they play in each of the next 6 GWs, with a gap per point dropped
+//   4-6. league tables: current, projected final, clean season (all 38 games projected)
+//   7. next GW's games: expected goals, npxG and clean-sheet chance per side
+//   (4-7 from data/tables_*.json, fpl_model's build_league_tables.py, named in latest.json "tables")
 // Each graphic is an HTML table on the workbook's cell grid: name/points column pairs, 30 rows per column. Every
 // name column takes the width of the widest name (or heading) in any of the three graphics.
 
@@ -108,6 +111,82 @@ function captains_graphic(gws) {
         <tfoot><tr>${banner}${banner}</tr></tfoot></table>`
 }
 
+// ---- team graphics (fpl_model build_league_tables.py -> data/tables_*.json) ----
+
+// the Premier League logo for the team graphics (not Fantasy, user 2026-11-26), flat: 'Premier', the lion, 'League'
+// (user: written flat, the lion goes between the words), from the same parts as fpl_mark. The two word images share
+// one scale (capitals rows 1-48; 'League' 66 px tall for its 'g', 'Premier' 51), so their heights keep that ratio.
+const pl_mark = () => `<div class="pl-mark"><img class="pl-premier" src="static/img/pl_premier.png" alt="Premier">
+    <img class="fpl-lion" src="static/img/pl_lion.png" alt="">
+    <img class="pl-league" src="static/img/pl_league.png" alt="League"></div>`
+
+// title banner across the top of a team graphic: kiwi, title, FPL logo
+const team_banner = (cols, title) => `<tr><td colspan="${cols}" class="team-banner"><div class="team-banner-row">
+    <div class="tb-left"><img class="tb-kiwi" src="static/img/kiwi.png" alt="theFPLkiwi logo"><span class="tb-handle">@theFPLkiwi</span></div>
+    <span class="tb-title">${esc(title)}</span>
+    <div class="tb-right">${pl_mark()}</div></div></td></tr>`
+
+const MINUS = '−'
+const fmt = (v, dp, signed) => {
+    let s = Math.abs(v).toFixed(dp)
+    if (parseFloat(s) === 0) return (0).toFixed(dp)
+    return v < 0 ? MINUS + s : (signed ? '+' + s : s)
+}
+
+// league table: Pos + Team in the team's colour; numbers grouped as games | goals | npxG | points
+// [heading, key, decimals (whole-number table, projected table), signed, group start]
+const LEAGUE_COLS = [
+    ['P', 'P', 0, 0, false, true], ['W', 'W', 0, 1, false, false], ['D', 'D', 0, 1, false, false], ['L', 'L', 0, 1, false, false],
+    ['GF', 'GF', 0, 1, false, true], ['GA', 'GA', 0, 1, false, false], ['GD', 'GD', 0, 1, true, false],
+    ['npxG', 'npxG', 1, 1, false, true], ['npxGA', 'npxGA', 1, 1, false, false], ['npxGD', 'npxGD', 1, 1, true, false],
+    ['xPts', 'xPts', 1, 1, false, true], ['Pts', 'Pts', 0, 1, false, false],
+]
+
+function league_graphic(rows, title, projected) {
+    let n = 2 + LEAGUE_COLS.length
+    let cols = '<colgroup><col class="c-pos"><col class="c-team">' + '<col class="c-num">'.repeat(LEAGUE_COLS.length) + '</colgroup>'
+    let head = '<tr><th>Pos</th><th class="tm">Team</th>' +
+        LEAGUE_COLS.map(([h, , , , , g]) => `<th class="${g ? 'grp' : ''}">${h}</th>`).join('') + '</tr>'
+    let body = rows.map(r => {
+        let fill = `background:${team_fill(r.team)}`
+        return `<tr style="--team:${team_fill(r.team)}"><td class="pos" style="${fill}">${r.Pos}</td><td class="tm" style="${fill}">${esc(r.name)}</td>` +
+            LEAGUE_COLS.map(([, k, dp0, dp1, signed, g]) =>
+                `<td class="num${g ? ' grp' : ''}${k === 'Pts' ? ' pts' : ''}">${fmt(r[k], projected ? dp1 : dp0, signed)}</td>`).join('') + '</tr>'
+    }).join('')
+    return `<table class="viz league">${cols}<thead>${team_banner(n, title)}${head}</thead><tbody>${body}</tbody></table>`
+}
+
+// next GW's games: each side's cells in its team's colour, expected goals meeting at the dash
+function games_graphic(games, gw) {
+    let cols = '<colgroup><col class="c-num"><col class="c-num"><col class="c-team"><col class="c-g"><col class="c-dash">' +
+        '<col class="c-g"><col class="c-team"><col class="c-num"><col class="c-num"></colgroup>'
+    let head = '<tr><th>CS%</th><th>npxG</th><th class="tm">Home</th><th></th><th></th><th></th><th class="tm away">Away</th>' +
+        '<th>npxG</th><th>CS%</th></tr>'
+    let body = games.map(g => {
+        let h = `background:${team_fill(g.home)}`, a = `background:${team_fill(g.away)}`
+        return `<tr><td class="num" style="${h}">${Math.round(100 * g.home_cs)}%</td>` +
+            `<td class="num" style="${h}">${g.home_npxg.toFixed(2)}</td>` +
+            `<td class="tm" style="${h}">${esc(g.home_name)}</td>` +
+            `<td class="num goals home" style="${h}">${g.home_g.toFixed(2)}</td><td class="dash">-</td>` +
+            `<td class="num goals away" style="${a}">${g.away_g.toFixed(2)}</td>` +
+            `<td class="tm away" style="${a}">${esc(g.away_name)}</td>` +
+            `<td class="num" style="${a}">${g.away_npxg.toFixed(2)}</td>` +
+            `<td class="num" style="${a}">${Math.round(100 * g.away_cs)}%</td></tr>`
+    }).join('')
+    return `<table class="viz games">${cols}<thead>${team_banner(9, `GW${gw} Scores`)}${head}</thead>
+        <tbody>${body}</tbody></table>`
+}
+
+function team_graphics(T) {
+    // no explainer footers (user 2026-11-26: the tables are self-explanatory)
+    return [
+        league_graphic(T.current, 'Current Standings', false),
+        league_graphic(T.projected, 'Projected Standings', true),
+        league_graphic(T.clean, 'Team Strengths', true),
+        games_graphic(T.fixtures, T.next_gw),
+    ]
+}
+
 function render_graphics() {
     let g0 = G.gws[0], horizon = G.gws.length
     let html = [
@@ -116,10 +195,12 @@ function render_graphics() {
         position_graphic(`GW${g0}-...`, r => r.planning, () => true,
             `Next ${horizon} GWs with a ${PLANNING_DECAY} time decay, +2pts per no-show (as if a sub came on)`, 'planning'),
         captains_graphic(G.gws.slice(0, 6)),
+        ...(G.tables ? team_graphics(G.tables) : []),
     ]
     $('#graphics').html(html.map(h => `<div class="viz-scroll">${h}</div>`).join(''))
     fit_name_columns()
-    if (document.fonts) document.fonts.ready.then(fit_name_columns)    // again once Rockwell / Arvo has loaded
+    fit_team_columns()
+    if (document.fonts) document.fonts.ready.then(() => { fit_name_columns(); fit_team_columns() })   // again once Rockwell / Arvo has loaded
 }
 
 // widest name (and heading, less its points column) across all graphics -> one width for every name column
@@ -134,10 +215,25 @@ function fit_name_columns() {
     $('#graphics').css('--nm-w', Math.ceil(w) + 'px')
 }
 
+// team graphics: one team-column width for all of them = the widest team name or Team / Home / Away heading,
+// plus the cell padding (3 + 6 px) and a little air
+function fit_team_columns() {
+    let probe = $('<span class="viz-probe team"></span>').appendTo('#graphics')
+    let width = (text, bold) => probe.toggleClass('bold', bold).text(text)[0].getBoundingClientRect().width
+    let names = _.uniq($('table.viz td.tm').map((i, td) => td.textContent).get())
+    let heads = _.uniq($('table.viz th.tm').map((i, th) => th.textContent).get())
+    let w = names.length ? Math.max(..._.map(names, n => width(n, false)), ..._.map(heads, h => width(h, true))) + 13 : 0
+    probe.remove()
+    if (w) $('#graphics').css('--tm-w', Math.ceil(w) + 'px')
+}
+
 async function load_graphics() {
     let dt = Date.now()
     let latest = await $.getJSON(`data/latest.json?dt=${dt}`)
     let text = await $.ajax({ type: 'GET', url: `data/${latest.file}?dt=${dt}`, dataType: 'text' })
+    // league tables + next GW's games: optional, so the player graphics still show without them
+    if (latest.tables) G.tables = await $.getJSON(`data/${latest.tables}?dt=${dt}`).catch(e => {
+        console.error('No league tables', e); return null })
     let rows = $.csv.toArrays(text.replace(/^﻿/, '').trim())
     let keys = rows[0]
     G.gws = keys.filter(k => /^\d+$/.test(k)).map(k => parseInt(k)).sort((a, b) => a - b)
