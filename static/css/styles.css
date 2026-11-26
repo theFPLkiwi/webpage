@@ -29,6 +29,11 @@
     --input-bg: #ffffff;
     --input-text: #495057;
     --input-border: #ced4da;
+    --viz-rule: #000000;                    /* the team graphics' borders and dividers */
+    --viz-text: #000000;                    /* ... and their unfilled cells' text */
+    --viz-head: var(--fpl-purple);          /* ... their title banner and headings */
+    --viz-on-head: #ffffff;
+    --viz-logo-filter: none;                /* the white Premier League logo */
 }
 
 /* dark mode: black / white and purple / green swapped. Team fills keep their colours (with black text). */
@@ -53,6 +58,11 @@
     --input-bg: #111111;
     --input-text: #eeeeee;
     --input-border: #444444;
+    --viz-rule: #777777;
+    --viz-text: var(--text);
+    --viz-head: var(--accent);              /* green with black text, as the projections table */
+    --viz-on-head: var(--on-accent);
+    --viz-logo-filter: brightness(0);       /* white logo -> black on green */
 }
 
 body {
@@ -750,3 +760,33 @@ table.viz td.team-banner {
 .pl-mark .fpl-lion { height: 20px; }
 .pl-mark .pl-premier { height: 10px; }
 .pl-mark .pl-league { height: 12.94px; margin-top: 2.94px; }
+
+/* team graphics in dark mode (user 2026-11-26): as the projections table -- unfilled cells take the page's ground and
+   text, team-filled cells keep their colours with black text; borders and dividers from --viz-rule */
+table.viz.league,
+table.viz.games {
+    background: var(--bg);
+    border-color: var(--viz-rule);
+}
+table.viz.league td.num,
+table.viz.games td.dash { color: var(--viz-text); }
+table.viz.league td.pos,
+table.viz.league td.tm,
+table.viz.games td.num,
+table.viz.games td.tm { color: #000000; }
+table.viz.games td.dash { background: var(--bg); }
+table.viz.league th,
+table.viz.games th,
+table.viz td.team-banner { border-color: var(--viz-rule); }
+table.viz.league td.tm { border-right-color: var(--viz-rule); }
+table.viz.league th.grp,
+table.viz.league td.grp { border-left-color: var(--viz-rule); }
+table.viz.league th,
+table.viz.games th,
+table.viz td.team-banner {
+    background: var(--viz-head);
+    color: var(--viz-on-head);
+}
+.tb-handle,
+.tb-title { color: var(--viz-on-head); }
+.pl-mark img { filter: var(--viz-logo-filter); }
