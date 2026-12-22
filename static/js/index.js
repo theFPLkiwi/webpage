@@ -105,11 +105,36 @@ function build_columns() {
     ]
     gws.forEach(g => {
         cols.push({ key: `pts_${g}`, title: ns ? `${g}_Pts` : `xPts ${g}`, data: r => r.pts[g],
-                    render: num(2, d => scaled_color({ d, min: 1, max: 6 })), filter: true })
+                    render: starred(g, num(2, d => scaled_color({ d, min: 1, max: 6 }))), filter: true })
         cols.push({ key: `min_${g}`, title: ns ? `${g}_xMins` : `xMin ${g}`, data: r => r.min[g],
-                    render: num(0, d => scaled_color({ d, min: 40, max: 80 })), filter: true })
+                    render: starred(g, num(0, d => scaled_color({ d, min: 40, max: 80 }))), filter: true })
     })
     return cols
+}
+
+// * on a GW whose number of games for the player's team is uncertain (a possible double / blank): the value is
+// the probability-weighted average over the fixture scenarios (points_table.csv column uncertain_gws)
+const starred = (g, render) => (d, type, r) => {
+    let v = render(d, type)
+    return type === 'display' && r.unc.has(g) ? `${v}<sup class="unc-star">*</sup>` : v
+}
+
+// the uncertain fixtures under the table: each one's chance of landing in each GW (data/latest.json "uncertainty")
+function render_uncertainty(text) {
+    let rows = $.csv.toArrays(text.replace(/^﻿/, '').trim())
+    let keys = rows[0], pk = keys.filter(k => k.startsWith('P_'))
+    if (rows.length < 2) return
+    let label = k => k.startsWith('P_after_GW') ? `After GW${k.slice(10)}` : `GW${k.slice(4)}`
+    let pct = p => p > 0 ? `${Math.round(p * 100)}%` : '–'
+    let head = `<tr><th>Home</th><th>Away</th>${pk.map(k => `<th>${label(k)}</th>`).join('')}</tr>`
+    let body = rows.slice(1).map(a => {
+        let o = _.zipObject(keys, a)
+        return `<tr><td style="background:${team_fill(o.home)}">${o.home}</td>` +
+               `<td style="background:${team_fill(o.away)}">${o.away}</td>` +
+               pk.map(k => `<td>${pct(parseFloat(o[k]))}</td>`).join('') + '</tr>'
+    }).join('')
+    $('#unc_table').html(`<thead>${head}</thead><tbody>${body}</tbody>`)
+    $('#uncertainty').show()
 }
 
 // a column's value as displayed (Value x10 in no-space mode), for the min/max filters
@@ -320,7 +345,8 @@ async function fetch_latest_data() {
     S.rows = rows.slice(1).map(a => {
         let o = _.zipObject(keys, a)
         let r = { id: parseInt(o.fpl_id), name: o.name, pos: o.position, team: o.team,
-                  price: parseFloat(o.price), pts: {}, min: {} }
+                  price: parseFloat(o.price), pts: {}, min: {},
+                  unc: new Set((o.uncertain_gws || '').split(/\s+/).filter(Boolean).map(Number)) }
         S.gws.forEach(g => { r.pts[g] = parseFloat(o[g]) || 0; r.min[g] = parseFloat(o['xmins_' + g]) || 0 })
         return r
     })
@@ -332,6 +358,10 @@ async function fetch_latest_data() {
     $('#loading').hide()
     $('#tableArea, #controls').show()
     apply_ui()
+    if (latest.uncertainty) {
+        $.ajax({ type: "GET", url: `data/${latest.uncertainty}?dt=${dt}`, dataType: "text" })
+            .then(render_uncertainty, e => console.error('No fixture uncertainty', e))
+    }
 }
 
 // In-app viewers (Android WebView, e.g. the Twitter / X app) misplace sticky table cells after the page scrolls:
