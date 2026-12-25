@@ -125,7 +125,7 @@ function render_uncertainty(text) {
     let keys = rows[0], pk = keys.filter(k => k.startsWith('P_'))
     if (rows.length < 2) return
     let label = k => k.startsWith('P_after_GW') ? `After GW${k.slice(10)}` : `GW${k.slice(4)}`
-    let pct = p => p > 0 ? `${Math.round(p * 100)}%` : '–'
+    let pct = p => p > 0 ? `${+(p * 100).toFixed(1)}%` : '–'   // up to 1 decimal: 57.5%, 25%
     let head = `<tr><th>Home</th><th>Away</th>${pk.map(k => `<th>${label(k)}</th>`).join('')}</tr>`
     let body = rows.slice(1).map(a => {
         let o = _.zipObject(keys, a)
