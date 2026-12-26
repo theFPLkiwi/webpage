@@ -1,8 +1,8 @@
 {
- "file": "FPL_GW17_202612251003.csv",
- "tables": "tables_GW17_202612251003.json",
- "uncertainty": "uncertainty_GW17_202612251003.csv",
+ "file": "FPL_GW17_202612261058.csv",
+ "tables": "tables_GW17_202612261058.json",
+ "uncertainty": "uncertainty_GW17_202612261058.csv",
  "gw": 17,
  "season": "26/27",
- "updated": "2026-12-25 10:03"
+ "updated": "2026-12-26 10:58"
 }
